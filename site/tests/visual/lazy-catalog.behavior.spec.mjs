@@ -73,6 +73,26 @@ test("search treats whitespace-separated terms as an AND query", async ({ page }
   await expect(page.locator('main a[data-detail-link][href="/20260917-j3xu"]')).toBeVisible();
 });
 
+test("full-site search uses a single article pack for scattered results and reuses it", async ({ page }) => {
+  const requests = [];
+  page.on("request", request => {
+    const path = new URL(request.url()).pathname;
+    if (path.startsWith("/catalog/")) requests.push(path);
+  });
+  await page.goto(`/search?q=${encodeURIComponent("学习")}`);
+  await waitForCatalog(page);
+  expect(requests.filter(path => !path.includes("/cards/images/")).map(path => path.split("/").at(-1)).sort())
+    .toEqual(["search-articles.json", "search-cards", "search-images.json"]);
+  const ids = (await catalogItems(page, "articles", true)).filter(item => item.text.includes("学习")).map(item => item.id);
+  const cards = page.locator("#search-articles .article-card");
+  const shown = () => cards.evaluateAll(nodes => nodes.map(node => node.dataset.catalogId));
+  expect(await shown()).toEqual(ids.slice(0, 24));
+  await page.getByRole("textbox", { name: "搜索内容" }).fill("京东旗舰店金盘");
+  await waitForCatalog(page);
+  expect(await shown()).toEqual(["20251030-433b"]);
+  expect(requests.filter(path => !path.includes("/cards/images/"))).toHaveLength(4); // Includes the explicit index read above.
+});
+
 test("filter failures do not present old cards as the newly selected result", async ({ page }) => {
   let fail = true;
   await page.route("**/catalog/**/images.json", route => fail ? route.fulfill({ status: 503, body: "unavailable" }) : route.continue());
@@ -100,6 +120,21 @@ test("failed search keeps the requested query across refresh", async ({ page }) 
   await expect(page.getByRole("button", { name: "重试加载" })).toBeVisible();
   await page.reload();
   await expect(page.getByRole("textbox", { name: "搜索内容" })).toHaveValue("学习");
+});
+
+test("a failed article pack retries without refetching either full-text index", async ({ page }) => {
+  const requests = [];
+  page.on("request", request => {
+    const path = new URL(request.url()).pathname;
+    if (path.startsWith("/catalog/") && !path.includes("/cards/images/")) requests.push(path.split("/").at(-1));
+  });
+  await page.route("**/catalog/**/search-cards", route => route.fulfill({ status: 503 }), { times: 1 });
+  await page.goto(`/search?q=${encodeURIComponent("学习")}`);
+  const retry = page.getByRole("button", { name: "重试加载" });
+  await expect(retry).toBeVisible();
+  await retry.click();
+  await expect(page.locator('#search-articles a[data-detail-link][href="/20260917-j3xu"]')).toBeVisible();
+  expect(requests.sort()).toEqual(["search-articles.json", "search-cards", "search-cards", "search-images.json"]);
 });
 
 test("failed page fetch preserves the current cards and retries without losing Back history", async ({ page }) => {

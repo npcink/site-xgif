@@ -1,0 +1,14 @@
+---
+import ArticleCard from "../../../components/ArticleCard.astro";
+import { getCatalog } from "../../../lib/catalog";
+
+export async function getStaticPaths() {
+  const catalog = await getCatalog();
+  return [{ params: { revision: catalog.revision } }];
+}
+
+const { articles, revision } = await getCatalog();
+---
+<section data-catalog-fragment data-revision={revision} data-kind="articles">
+  {articles.map((article, index) => <ArticleCard article={article} index={index} />)}
+</section>

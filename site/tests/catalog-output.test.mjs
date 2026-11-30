@@ -25,8 +25,13 @@ test("initial archives contain one page, search starts empty, and deferred cards
       const metadata = JSON.parse(await read(`${base}/${kind}.json`));
       const search = JSON.parse(await read(`${base}/search-${kind}.json`));
       assert.equal(metadata.revision, search.revision);
-      assert.deepEqual(metadata.items.map(item => item.id), search.items.map(item => item.id));
+      assert.equal(search.format, 2);
+      assert.deepEqual(metadata.items.map(({ id, page }) => [id, page]), search.items.map(({ id, page }) => [id, page]));
       assert.equal(new Set(metadata.items.map(item => item.id)).size, metadata.items.length);
+      if (kind === "articles") {
+        const pack = await read(`${base}/search-cards/index.html`);
+        assert.deepEqual([...pack.matchAll(/\sdata-catalog-id="([^"]+)"/gu)].map(match => match[1]), metadata.items.map(item => item.id));
+      }
     }
     const fragment = await read(`${base}/cards/images/2/index.html`);
     assert.equal((fragment.match(/data-catalog-id=/g) || []).length, 24);
