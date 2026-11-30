@@ -1016,6 +1016,7 @@ main .article-detail > .detail-grid { justify-content: center; border-top: 0; pa
   outline-offset: -1px;
 }
 .single-image-layout[data-image-ratio] .single-image-media img { width: 100%; aspect-ratio: var(--image-aspect-ratio); }
+.single-image-media:has(noscript img) > img[data-animation-src] { display: none; }
 .detail-dialog-body .single-image-layout {
   --single-image-height: min(520px, 65svh);
   grid-template-columns: minmax(0, var(--single-image-width)) minmax(250px, 300px);

@@ -66,14 +66,14 @@ test("animated list cards request static posters while detail retains animation"
   const metadata = await sharp(await readFile(new URL(`.${poster}`, dist)), { animated: true }).metadata();
   assert.equal(metadata.pages || 1, 1);
   const detail = await readFile(new URL(`${entry.id}/index.html`, dist), "utf8");
-  const main = detail.match(/<img\b[^>]*\ssrc="([^"]+)"/)[1];
+  const main = detail.match(/<img\b[^>]*\sdata-animation-src="([^"]+)"/)?.[1] || detail.match(/<img\b[^>]*\ssrc="([^"]+)"/)[1];
   const moving = await sharp(await readFile(new URL(`.${main}`, dist)), { animated: true }).metadata();
   assert.ok(moving.pages > 1);
 });
 
 test("heavy animated detail keeps both responsive copies below 3 MB", async () => {
   const html = await readFile(new URL("20261112-6ix8/index.html", dist), "utf8");
-  const srcset = html.match(/<img\b[^>]*\ssrcset="([^"]+)"/u)?.[1];
+  const srcset = html.match(/<img\b[^>]*\sdata-animation-srcset="([^"]+)"/u)?.[1];
   assert.ok(srcset);
   const copies = srcset.split(",").map(candidate => candidate.trim().split(/\s+/u));
   assert.deepEqual(copies.map(([, width]) => width), ["480w", "640w"]);
@@ -82,6 +82,19 @@ test("heavy animated detail keeps both responsive copies below 3 MB", async () =
     assert.ok((await stat(file)).size < 3000000, `${src} exceeds the heavy animation budget`);
     assert.equal((await sharp(await readFile(file), { animated: true }).metadata()).pages, 88);
   }
+});
+
+test("animated detail starts with a poster and keeps the full animation for no-script fallback", async () => {
+  const html = await readFile(new URL("20261112-6ix8/index.html", dist), "utf8");
+  const image = html.match(/<img\b[^>]*\sdata-animation-src="[^"]+"[^>]*>/u)?.[0];
+  assert.ok(image);
+  const poster = image.match(/\ssrc="([^"]+)"/u)?.[1];
+  const animation = image.match(/\sdata-animation-src="([^"]+)"/u)?.[1];
+  assert.ok(poster && animation && poster !== animation);
+  const fallback = html.match(/<noscript>([\s\S]*?)<\/noscript>/u)?.[1];
+  assert.ok(fallback?.includes(`src="${animation}"`));
+  assert.equal((await sharp(await readFile(new URL(`.${poster}`, dist)), { animated: true }).metadata()).pages || 1, 1);
+  assert.equal((await sharp(await readFile(new URL(`.${animation}`, dist)), { animated: true }).metadata()).pages, 88);
 });
 
 test("static thumbnails honor source EXIF orientation", async () => {

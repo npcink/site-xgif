@@ -14,7 +14,7 @@ import FavoriteButton from "./FavoriteButton.astro";
 import { contentHref, selectContentRecommendations } from "../lib/content";
 import { staticRecommendationOptions } from "../lib/recommendation-manifest";
 import { IMAGE_RECOMMENDATION_CANDIDATE_LIMIT, IMAGE_RECOMMENDATION_DISPLAY_LIMIT } from "../lib/recommendations.mjs";
-import { foodStallGallery, imageCollectionHref, imageCollections, isGalleryChild } from "../config/image-collection";
+import { foodStallGallery, imageCollectionHref, imageCollections, isGalleryChild, posterFirstAnimations } from "../config/image-collection";
 
 interface Props {
   item: CollectionEntry<"images">;
@@ -72,6 +72,7 @@ const imageRatioKey =
         height={item.data.height}
         detail priority
         animated={images[0]?.animated}
+        deferAnimation={posterFirstAnimations.has(item.data.contentId)}
       />
     </figure>
     )}
