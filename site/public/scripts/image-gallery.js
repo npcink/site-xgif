@@ -1,4 +1,26 @@
 (() => {
+  const playAfterPoster = (root) => {
+    const poster = root.querySelector(".single-image-media img[data-animation-src]");
+    if (!poster) return;
+    const start = () => {
+      if (!poster.isConnected) return;
+      const animation = new Image();
+      for (const { name, value } of poster.attributes) {
+        if (!["src", "srcset", "data-animation-src", "data-animation-srcset"].includes(name)) {
+          animation.setAttribute(name, value);
+        }
+      }
+      animation.onload = () => {
+        if (poster.isConnected) poster.replaceWith(animation);
+      };
+      if (poster.dataset.animationSrcset) animation.srcset = poster.dataset.animationSrcset;
+      animation.src = poster.dataset.animationSrc;
+    };
+    // Let the poster paint before downloading the larger playback asset. A failed playback leaves the poster intact.
+    const afterPoster = () => requestAnimationFrame(() => requestAnimationFrame(start));
+    if (poster.complete) afterPoster();
+    else poster.decode().then(afterPoster, afterPoster);
+  };
   const select = (gallery, index) => {
     const slides = [...gallery.querySelectorAll("[data-gallery-slide]")];
     index = Math.max(0, Math.min(slides.length - 1, index));
@@ -63,6 +85,7 @@
   };
 
   window.addEventListener("xgif:detail-opened", (event) => {
+    playAfterPoster(event.detail.root);
     const gallery = event.detail.root.querySelector("[data-image-gallery]");
     if (!gallery) return;
     enable(gallery);
@@ -102,4 +125,5 @@
   }, { passive: true });
   document.addEventListener("touchcancel", () => { touch = null; }, { passive: true });
   document.querySelectorAll("[data-image-gallery]").forEach(enable);
+  document.querySelectorAll("[data-detail-content]").forEach(playAfterPoster);
 })();

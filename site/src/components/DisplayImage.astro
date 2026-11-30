@@ -14,28 +14,36 @@ interface Props {
   deferred?: boolean;
   deferCard?: boolean;
   animated?: boolean;
+  deferAnimation?: boolean;
   layout?: "archive" | "home" | "search" | "recommendation";
 }
 
-const { src, alt, width, height, thumbnail = false, detail = false, priority = false, deferred = false, deferCard = false, animated = false, layout = "archive" } = Astro.props;
+const { src, alt, width, height, thumbnail = false, detail = false, priority = false, deferred = false, deferCard = false, animated = false, deferAnimation = false, layout = "archive" } = Astro.props;
 const localImages = import.meta.glob<ImageMetadata>("/public/images/**/*.{jpg,jpeg,png,webp,gif}", { eager: true, import: "default" });
 const local = localImages[`/public${src}`];
 const canOptimize = Boolean(local || (src.startsWith("https://img.xgif.cn/memes/") && width && height));
-const firstFrame = thumbnail || (animated && !detail);
+const posterFirst = canOptimize && animated && detail && deferAnimation;
+const firstFrame = thumbnail || (animated && !detail) || posterFirst;
 const candidates = thumbnail ? [120] : animated && detail ? [480, 640] : detail ? [640, 960, 1280] : [320, 640, 960];
 const widths = [...new Set(candidates.map((size) => Math.min(size, width || size)))];
-const display = canOptimize ? await getImage({
+const options = {
   src: local || src,
   width: widths.at(-1),
   height: width && height ? Math.round(widths.at(-1)! * height / width) : undefined,
   widths,
-  format: "webp",
+  format: "webp" as const,
+};
+const display = canOptimize ? await getImage({
+  ...options,
   // Only moving detail copies use the smaller encoding; posters keep text sharp.
   quality: animated && detail && !firstFrame ? 68 : 82,
   firstFrame,
 }) : undefined;
+const animation = posterFirst ? await getImage({ ...options, quality: 68, firstFrame: false }) : undefined;
 const displaySrc = display?.src || src;
 const srcset = display?.srcSet.attribute || undefined;
+const animationSrc = animation?.src;
+const animationSrcset = animation?.srcSet.attribute;
 // Match CSS columns and container caps. Lazy images use their measured slot where
 // sizes=auto is supported, including narrower recommendation and dialog surfaces.
 const fallbackSizes = thumbnail ? "60px" : detail ? "(max-width: 900px) 90vw, 55vw" : cardImageSizes(layout);
@@ -49,6 +57,8 @@ const sizes = priority || thumbnail ? fallbackSizes : `auto, ${fallbackSizes}`;
   data-card-srcset={deferCard ? srcset : undefined}
   data-gallery-src={deferred ? displaySrc : undefined}
   data-gallery-srcset={deferred ? srcset : undefined}
+  data-animation-src={animationSrc}
+  data-animation-srcset={animationSrcset}
   sizes={sizes}
   data-animation-poster={animated && !detail ? "" : undefined}
   alt={alt}
@@ -59,3 +69,8 @@ const sizes = priority || thumbnail ? fallbackSizes : `auto, ${fallbackSizes}`;
   decoding="async"
   referrerpolicy="no-referrer"
 />
+{animation && (
+  <noscript>
+    <img src={animationSrc} srcset={animationSrcset} sizes={sizes} alt={alt} width={width} height={height} loading="eager" decoding="async" referrerpolicy="no-referrer" />
+  </noscript>
+)}

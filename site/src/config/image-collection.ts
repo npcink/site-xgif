@@ -40,3 +40,6 @@ export const foodStallGallery = {
 };
 
 export const isGalleryChild = (id: string) => foodStallMembers.some((member, index) => index > 0 && member === id);
+
+// Measured standalone details with a large playback asset. Keep smaller animations and galleries unchanged.
+export const posterFirstAnimations = new Set(["20261112-6ix8", "20261124-m4s0"]);
