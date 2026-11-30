@@ -6,7 +6,7 @@ import { mediaFilterValues } from "./image-media.mjs";
 import { foodStallGallery, isGalleryChild } from "../config/image-collection";
 
 export const catalogSizes = { articles: 12, images: 24 } as const;
-export const catalogFormat = 2;
+export const catalogFormat = 3;
 export type CatalogKind = keyof typeof catalogSizes;
 let snapshot: ReturnType<typeof buildCatalog> | undefined;
 

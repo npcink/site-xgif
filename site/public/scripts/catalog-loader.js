@@ -1,8 +1,17 @@
 const requests = new Map();
 const cards = new Map();
 const ID = /^\d{8}-[a-z0-9]{4}$/;
+export const ARTICLE_TERM_BUCKETS = 32;
 // Use the pack after three rounds of shard requests would otherwise be needed.
 const ARTICLE_PACK_MIN_PAGES = 12;
+
+export function articleTermBucket(term) {
+  let hash = 2166136261;
+  for (let i = 0; i < term.length; i++) hash = Math.imul(hash ^ term.charCodeAt(i), 16777619);
+  return (hash >>> 0) % ARTICLE_TERM_BUCKETS;
+}
+
+const isRecord = item => ID.test(item?.id) && Number.isInteger(item.page) && item.page >= 1;
 
 function load(url, decode) {
   if (!requests.has(url)) {
@@ -33,14 +42,37 @@ export function createCatalog(root) {
   }
   let records;
   let search;
-  async function json(name) {
+  function catalogJson(name, decode) {
     return load(`${base}/${name}.json`, async response => {
       const value = await response.json();
-      if (value.format !== 2 || value.revision !== revision || value.kind !== kind || !Array.isArray(value.items)
-        || value.items.some(item => !ID.test(item?.id) || !Number.isInteger(item.page) || item.page < 1
-          || (name.startsWith("search-") && typeof item.text !== "string"))) throw new Error("catalog-format");
+      if (value?.format !== 3 || value.revision !== revision || value.kind !== kind) throw new Error("catalog-format");
+      return decode(value);
+    });
+  }
+  async function json(name) {
+    return catalogJson(name, value => {
+      if (!Array.isArray(value.items) || value.items.some(item => !isRecord(item)
+        || (name.startsWith("search-") && typeof item.text !== "string"))) throw new Error("catalog-format");
       return value.items;
     });
+  }
+  async function shortMatches(terms) {
+    const byTerm = await Promise.all(terms.map(async term => {
+      const bucket = articleTermBucket(term);
+      const { items, postings } = await catalogJson(`article-terms-${bucket}`, value => {
+        if (value.bucket !== bucket || !Array.isArray(value.items) || value.items.some(item => !isRecord(item))
+          || !value.postings || typeof value.postings !== "object"
+          || Array.isArray(value.postings) || Object.values(value.postings).some(items =>
+            !Array.isArray(items) || items.some(index => !Number.isInteger(index) || index < 0 || index >= value.items.length))) {
+          throw new Error("catalog-format");
+        }
+        return value;
+      });
+      return Object.hasOwn(postings, term) ? postings[term].map(index => items[index]) : [];
+    }));
+    if (byTerm.length === 1) return byTerm[0];
+    const secondIds = new Set(byTerm[1].map(item => item.id));
+    return byTerm[0].filter(item => secondIds.has(item.id));
   }
   return {
     root, grid,
@@ -48,13 +80,16 @@ export function createCatalog(root) {
     async matches({ query, source, media, sourceOnly }) {
       const needsSearch = query || (source && !sourceOnly);
       const needsRecords = !searchGroup || !query || Boolean(source || media || tag);
+      const terms = [...new Set(query.split(/\s+/u).filter(Boolean))];
+      // One or two short terms can use exact postings. Cap fan-out; keep full-text for longer terms.
+      if (!search && !needsRecords && kind === "articles" && terms.length && terms.length <= 2
+        && terms.every(term => [...term].length <= 2 && !/[\uD800-\uDFFF]/u.test(term))) return shortMatches(terms);
       const [loadedRecords, loadedSearch] = await Promise.all([
         needsRecords ? records ?? json(kind) : null,
         needsSearch ? search ?? json(`search-${kind}`).then(items => new Map(items.map(item => [item.id, item]))) : null,
       ]);
       if (loadedRecords) records = loadedRecords;
       if (needsSearch) search = loadedSearch;
-      const terms = query.split(/\s+/u).filter(Boolean);
       const candidates = needsRecords ? records : [...search.values()];
       const textFor = item => search.get(item.id)?.text || "";
       return candidates.filter(item => (!tag || item.tags.includes(tag))

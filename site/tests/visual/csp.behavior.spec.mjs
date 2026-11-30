@@ -40,10 +40,15 @@ test("image dimensions work under production CSP on direct pages and dialogs", a
     await expect(image).toHaveCSS("aspect-ratio", "648 / 486");
     await expect(image).toHaveCSS("object-fit", "contain");
     await expect(layout).not.toHaveAttribute("style", /./u);
-    const { width, height } = await image.evaluate((element) => element.getBoundingClientRect().toJSON());
+    // The heavy animation can replace the poster between resolving the locator and measuring it.
+    const dimensions = () => image.evaluate((element) => element.getBoundingClientRect().toJSON());
+    let width, height;
+    await expect.poll(async () => {
+      ({ width, height } = await dimensions());
+      return width / height;
+    }).toBeCloseTo(648 / 486);
     expect(width).toBeLessThanOrEqual(648);
     expect(height).toBeLessThanOrEqual(486);
-    expect(width / height).toBeCloseTo(648 / 486);
     expect(await page.evaluate(() => window.cspViolations)).toEqual([]);
   }
   await page.goto(`${origin}/20261112-6ix8`);

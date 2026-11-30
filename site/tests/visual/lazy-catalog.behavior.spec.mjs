@@ -1,5 +1,8 @@
 import { expect, test } from "@playwright/test";
 import { catalogItems, waitForCatalog } from "./archive-helpers.mjs";
+import { articleTermBucket } from "../../public/scripts/catalog-loader.js";
+
+const termFile = term => `article-terms-${articleTermBucket(term)}.json`;
 
 test("caching cards leaves distant images unfetched until scrolling or restoring their page", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -49,7 +52,7 @@ test("ordinary browsing downloads one page and defers both search indexes", asyn
 
 test("full-text search finds an older body-only phrase and reuses its downloaded indexes", async ({ page }) => {
   const indexes = [];
-  page.on("request", request => { if (/\/search-(articles|images)\.json$/.test(request.url())) indexes.push(request.url()); });
+  page.on("request", request => { if (/\/(search-(articles|images)|article-terms-\d+)\.json$/.test(request.url())) indexes.push(request.url()); });
   await page.goto("/search");
   await waitForCatalog(page);
   expect(indexes).toEqual([]);
@@ -62,6 +65,8 @@ test("full-text search finds an older body-only phrase and reuses its downloaded
   await expect(page.locator("[data-empty]")).toBeVisible();
   await input.fill("京东旗舰店金盘");
   await expect(page.locator("[data-visible-count]")).toHaveText("1");
+  await input.fill("学习");
+  await expect(page.locator('#search-articles a[data-detail-link][href="/20260917-j3xu"]')).toBeVisible();
   expect(indexes).toHaveLength(2);
 });
 
@@ -82,15 +87,40 @@ test("full-site search uses a single article pack for scattered results and reus
   await page.goto(`/search?q=${encodeURIComponent("学习")}`);
   await waitForCatalog(page);
   expect(requests.filter(path => !path.includes("/cards/images/")).map(path => path.split("/").at(-1)).sort())
-    .toEqual(["search-articles.json", "search-cards", "search-images.json"]);
-  const ids = (await catalogItems(page, "articles", true)).filter(item => item.text.includes("学习")).map(item => item.id);
+    .toEqual([termFile("学习"), "search-cards", "search-images.json"]);
   const cards = page.locator("#search-articles .article-card");
   const shown = () => cards.evaluateAll(nodes => nodes.map(node => node.dataset.catalogId));
-  expect(await shown()).toEqual(ids.slice(0, 24));
-  await page.getByRole("textbox", { name: "搜索内容" }).fill("京东旗舰店金盘");
+  const ids = await shown();
+  const input = page.getByRole("textbox", { name: "搜索内容" });
+  await input.fill("学习 学习");
   await waitForCatalog(page);
+  expect(await shown()).toEqual(ids);
+  expect(requests.filter(path => !path.includes("/cards/images/"))).toHaveLength(3);
+  await input.fill("京东旗舰店金盘");
+  await expect(cards).toHaveCount(1);
   expect(await shown()).toEqual(["20251030-433b"]);
-  expect(requests.filter(path => !path.includes("/cards/images/"))).toHaveLength(4); // Includes the explicit index read above.
+  expect(requests.filter(path => !path.includes("/cards/images/"))).toHaveLength(4); // Only the full-text article index was missing.
+});
+
+test("a bad short-term bucket retries without discarding an already loaded bucket", async ({ page }) => {
+  const requests = [];
+  const failedFile = termFile("学习");
+  const otherFile = termFile("监控");
+  page.on("request", request => {
+    const name = new URL(request.url()).pathname.split("/").at(-1);
+    if ([failedFile, otherFile, "search-articles.json"].includes(name)) requests.push(name);
+  });
+  await page.route(`**/catalog/**/${failedFile}`, route => route.fulfill({ json: { format: 3, bucket: -1 } }), { times: 1 });
+  const otherResponse = page.waitForResponse(response => new URL(response.url()).pathname.endsWith(`/${otherFile}`));
+  await page.goto(`/search?q=${encodeURIComponent("学习 监控")}`, { waitUntil: "domcontentloaded" });
+  const retry = page.getByRole("button", { name: "重试加载" });
+  await expect(retry).toBeVisible();
+  const other = await otherResponse;
+  expect(other.ok()).toBe(true);
+  await other.finished();
+  await retry.click();
+  await expect(page.locator('#search-articles a[data-detail-link][href="/20260917-j3xu"]')).toBeVisible();
+  expect(requests.sort()).toEqual([failedFile, failedFile, otherFile].sort());
 });
 
 test("filter failures do not present old cards as the newly selected result", async ({ page }) => {
@@ -122,7 +152,7 @@ test("failed search keeps the requested query across refresh", async ({ page }) 
   await expect(page.getByRole("textbox", { name: "搜索内容" })).toHaveValue("学习");
 });
 
-test("a failed article pack retries without refetching either full-text index", async ({ page }) => {
+test("a failed article pack retries without refetching either search index", async ({ page }) => {
   const requests = [];
   page.on("request", request => {
     const path = new URL(request.url()).pathname;
@@ -134,7 +164,7 @@ test("a failed article pack retries without refetching either full-text index", 
   await expect(retry).toBeVisible();
   await retry.click();
   await expect(page.locator('#search-articles a[data-detail-link][href="/20260917-j3xu"]')).toBeVisible();
-  expect(requests.sort()).toEqual(["search-articles.json", "search-cards", "search-cards", "search-images.json"]);
+  expect(requests.sort()).toEqual([termFile("学习"), "search-cards", "search-cards", "search-images.json"]);
 });
 
 test("failed page fetch preserves the current cards and retries without losing Back history", async ({ page }) => {
