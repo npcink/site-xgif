@@ -316,11 +316,11 @@ test("tag titles and results share the same left edge", async ({ page }) => {
   }
 });
 
-test("footer navigation fits and the floating control clears it at the end of the page", async ({ page }) => {
+test("footer navigation fits and the archive return link stays above it", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/images");
   const footer = page.getByRole("contentinfo");
-  const button = page.getByRole("button", { name: "返回顶部" });
+  const link = page.getByRole("link", { name: "返回顶部" });
   await expect(footer.getByRole("list", { name: "实用功能" }).getByRole("link")).toHaveCount(1);
   await expect(footer.getByRole("list", { name: "站点信息" }).getByRole("link")).toHaveCount(4);
   await expect(footer.getByRole("link", { name: "文章" })).toHaveCount(0);
@@ -342,16 +342,25 @@ test("footer navigation fits and the floating control clears it at the end of th
     expect(overlap, `footer at ${width}px`).toBe(false);
     expect(outside, `footer at ${width}px`).toBe(false);
     if (width <= 900) {
-      await expect(button).toBeInViewport({ ratio: 1 });
+      await link.scrollIntoViewIfNeeded();
+      await expect(link).toBeInViewport({ ratio: 1 });
       await expect.poll(async () => {
-        const item = await button.boundingBox();
+        const item = await link.boundingBox();
         const end = await footer.boundingBox();
         return end.y - item.y - item.height;
       }, { message: `back-to-top clearance at ${width}px` }).toBeGreaterThanOrEqual(7);
     } else {
-      await expect(button).toBeHidden();
+      await expect(link).toBeHidden();
     }
   }
+});
+
+test("the about page links directly to the corrections policy", async ({ page }) => {
+  await page.goto("/about");
+  const link = page.getByRole("main").getByRole("link", { name: "版权与更正" });
+  await expect(link).toHaveAttribute("href", "/rights");
+  await link.click();
+  await expect(page).toHaveURL(/\/rights\/?$/u);
 });
 
 test("open mobile menu and a three-digit favorites count leave room for the icons", async ({ page }) => {
@@ -388,12 +397,31 @@ test("open mobile menu and a three-digit favorites count leave room for the icon
       expect(width - box.x - box.width).toBeGreaterThanOrEqual(16);
       await expect(panel.getByRole("link")).toHaveText(["文章", "图片 / GIF", "标签"]);
       await expect(header.locator('a[href="/favorites"]:visible')).toHaveCount(1);
-      await expect(header.locator('a[href="/search"]:visible')).toHaveCount(1);
+      await expect(header.getByRole("link", { name: "搜一搜", exact: true })).toHaveCount(1);
       await menu.click();
     } else {
       await expect(menu).toBeHidden();
     }
   }
+});
+
+test("activating the header search leaves the input ready to type", async ({ page, hasTouch }) => {
+  const search = page.getByRole("link", { name: "搜一搜", exact: true });
+  const input = page.getByRole("textbox", { name: "搜索内容" });
+
+  await page.goto("/search");
+  await expect(input).toBeVisible();
+  await expect(input).not.toBeFocused();
+  await search.click();
+  await expect(input).toBeFocused();
+
+  await page.goto("/images");
+  if (hasTouch) await search.tap();
+  else await search.press("Enter");
+  await expect(input).toBeFocused();
+  await expect(input).toBeInViewport();
+  await page.keyboard.type("AI");
+  await expect(input).toHaveValue("AI");
 });
 
 test("search prompts fit and clearing restores the empty field", async ({ page }) => {

@@ -210,6 +210,11 @@ test("search and tag sections paginate independently and keep image results reac
   const images = page.locator("main .image-card:visible");
   await expect(articles).toHaveCount(24);
   await expect(images).toHaveCount(24);
+  const articleRange = page.locator("#search-articles [data-page-summary]");
+  const imageRange = page.locator("#search-images [data-page-summary]");
+  await expect(articleRange).toBeVisible();
+  await expect(articleRange).toHaveText("显示 25–48，共 ");
+  await expect(imageRange).toHaveText("显示 1–24，共 ");
   const imageJump = page.getByRole("link", { name: "看图片" });
   await imageJump.press("Enter");
   await expect(page.locator("#search-images")).toBeFocused();
@@ -217,6 +222,8 @@ test("search and tag sections paginate independently and keep image results reac
   const articleIds = await articles.evaluateAll(items => items.map(item => item.dataset.catalogId));
   await page.getByRole("navigation", { name: "搜索图片分页" }).getByRole("button", { name: "下一页" }).click();
   await expect(page).toHaveURL(/articlesPage=2&imagesPage=2$/);
+  await expect(imageRange).toHaveText(/显示 25–\d+，共/u);
+  await expect(articleRange).toHaveText("显示 25–48，共 ");
   expect(await articles.evaluateAll(items => items.map(item => item.dataset.catalogId))).toEqual(articleIds);
   await page.getByRole("textbox", { name: "搜索内容" }).fill("CUP 5080");
   await expect.poll(() => new URL(page.url()).searchParams.has("articlesPage")).toBe(false);
@@ -243,6 +250,9 @@ test("result summaries give each count once and reserve ranges for paginated gro
   const imageJump = jumps.getByRole("link", { name: `${await total("images")} 项图片` });
   await expect(jumps.getByRole("link", { name: `${await total("articles")} 篇文章` })).toHaveAttribute("href", "#tag-articles");
   await expect(page.locator(".tag-results .filter-count, .tag-results .content-title")).toHaveCount(0);
+  for (const [kind, name] of [["articles", "相关文章"], ["images", "相关图片"]]) {
+    expect((await scope(kind).getByRole("heading", { name, exact: true }).boundingBox()).height).toBeGreaterThan(1);
+  }
   await page.evaluate(() => document.fonts.ready);
   const first = await scope("articles").locator(".article-card").first().boundingBox();
   expect(first.y).toBeLessThan(672 * 0.42);
@@ -266,6 +276,14 @@ test("result summaries give each count once and reserve ranges for paginated gro
   await waitForCatalog(page);
   await expect(scope("articles").locator("[data-group-total]")).toBeVisible();
   await expect(scope("images").locator("[data-group-total]")).toBeVisible();
+  for (const kind of ["articles", "images"]) {
+    const count = Number(await scope(kind).locator("[data-group-count]").textContent());
+    const summary = scope(kind).locator("[data-page-summary]");
+    if (count > 24) {
+      await expect(summary).toHaveText("显示 1–24，共 ");
+      await expect(summary).toBeVisible();
+    } else await expect(summary).toBeEmpty();
+  }
   await page.getByRole("textbox", { name: "搜索内容" }).fill("CUP 5080");
   await expect(page.locator(".search-page > .filter-count")).toHaveText("找到 1 条内容");
   await expect(scope("images").locator("[data-group-count]")).toHaveText("1");

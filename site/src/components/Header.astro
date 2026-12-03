@@ -8,7 +8,7 @@ const isChannel = (href: string) => channelPath === href || channelPath.startsWi
 ---
 
 <header class="site-header">
-  <a class="brand" href="/" aria-label={`${siteConfig.name} 首页`}>
+  <a class="brand" id="site-top" href="/" aria-label={`${siteConfig.name} 首页`}>
     {siteConfig.brand.base}<span>{siteConfig.brand.suffix}</span>
   </a>
   <nav class="desktop-nav" aria-label="主导航">
@@ -22,7 +22,7 @@ const isChannel = (href: string) => channelPath === href || channelPath.startsWi
     <a class="header-favorites" href="/favorites" aria-current={pathname.startsWith("/favorites") ? "page" : undefined}>
       <Icon name="heart" /><span class="header-tool-label">收藏</span> <span data-favorites-count hidden>0</span>
     </a>
-    <a class="header-search" href="/search">
+    <a class="header-search" href="/search#site-search">
       <Icon name="search" /><span class="header-tool-label">搜一搜</span>
     </a>
   </div>

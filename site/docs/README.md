@@ -25,6 +25,7 @@
 - [界面修复复盘](UI_FIXES_RETROSPECTIVE_2026-11-23.md)
 - [图库候选复盘](IMAGE_LIBRARY_UI_CLOSEOUT_2026-11-24.md)
 - [图库与界面阶段交接](IMAGE_PUBLISHING_AND_UI_HANDOFF_2026-11-25.md)
+- [窄屏列表、搜索与图片对账复盘](SEARCH_AND_MOBILE_UI_HANDOFF_2026-12-03.md)
 - [内容 URL 讨论收口](CONTENT_URL_DISCUSSION_CLOSEOUT_2026-11-02.md)
 
 早期开发、阶段收口和迁移背景文档保留供追溯，不作为日常操作入口。

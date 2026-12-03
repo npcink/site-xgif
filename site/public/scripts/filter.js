@@ -4,6 +4,8 @@ import { createCatalog } from "./catalog-loader.js";
 const input = document.querySelector("[data-filter-input]");
 const count = document.querySelector("[data-visible-count]");
 const empty = document.querySelector("[data-empty]");
+const activeFilters = empty?.querySelector("[data-active-filters]");
+const resetFilters = empty?.querySelector("[data-reset-filters]");
 const sourceSelect = document.querySelector("[data-source-filter]");
 const mediaChips = [...document.querySelectorAll("[data-media-filter]")];
 const initialPath = location.pathname;
@@ -63,12 +65,12 @@ async function apply({ push = false, scrollY, write = true, scrollRoot, restore,
   const changingFilters = query !== appliedFilters.query || source !== appliedFilters.source || mediaFilter !== appliedFilters.media;
   updateControls();
   try {
+    if (empty) empty.hidden = true;
     if (browse) browse.hidden = !idle;
     if (queryRequired && query !== shownQuery) {
       scopes.forEach(({ catalog }) => { catalog.root.hidden = true; });
       jump.hidden = true;
       announcement.hidden = true;
-      empty.hidden = true;
     }
     // The default first page is already rendered. Browsing it requires no index request.
     const unchanged = !queryRequired && !query && !source && !mediaFilter && scopes.every(({ pager }) => pager.page() === 1);
@@ -116,11 +118,24 @@ async function apply({ push = false, scrollY, write = true, scrollRoot, restore,
       total += matched;
     }
     if (count) count.textContent = String(total);
-    if (empty) empty.hidden = Boolean(idle) || total !== 0;
+    if (empty && !idle && total === 0) {
+      if (activeFilters && resetFilters) {
+        const conditions = [
+          query && `关键词「${input.value.trim()}」`,
+          source && `来源「${sourceSelect.selectedOptions[0].textContent}」`,
+          mediaFilter && `类型「${mediaChips.find(chip => chip.dataset.mediaFilter === mediaFilter).textContent}」`,
+        ].filter(Boolean);
+        activeFilters.textContent = conditions.length ? `当前筛选：${conditions.join(" · ")}` : "";
+        activeFilters.hidden = resetFilters.hidden = conditions.length === 0;
+      }
+      empty.hidden = false;
+    }
     if (queryRequired) {
       shownQuery = query;
+      browse.hidden = !idle && total !== 0;
       jump.hidden = !results.every(({ total }) => total > 0);
       announcement.hidden = Boolean(idle);
+      if (!scrollRoot && document.activeElement === retry) input.focus({ preventScroll: true });
     }
     if (write) writeFilters(push, scrollY);
     appliedFilters = filters;
@@ -172,6 +187,13 @@ input?.addEventListener("input", resetAndApply);
 document.querySelector("[data-clear]")?.addEventListener("click", () => {
   input.value = ""; input.focus(); resetAndApply();
 });
+resetFilters?.addEventListener("click", () => {
+  input.value = "";
+  if (sourceSelect) sourceSelect.value = "";
+  mediaFilter = "";
+  input.focus();
+  resetAndApply();
+});
 sourceSelect?.addEventListener("change", resetAndApply);
 mediaChips.forEach(chip => chip.addEventListener("click", () => { mediaFilter = chip.dataset.mediaFilter || ""; resetAndApply(); }));
 retry?.addEventListener("click", event => {
@@ -198,6 +220,17 @@ if (!queryRequired) scopes.forEach(({ catalog, pager }) => {
 });
 readUrl();
 document.querySelectorAll("[data-filter-controls]").forEach(control => { control.hidden = false; });
+if (queryRequired && input instanceof HTMLInputElement) {
+  if (location.hash === `#${input.id}`) {
+    history.replaceState(history.state, "", `${location.pathname}${location.search}`);
+    if (document.activeElement === document.body) input.focus();
+  }
+  document.querySelector(".header-search")?.addEventListener("click", event => {
+    if (location.search || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    input.focus();
+  });
+}
 if (sourceSelect) sourceSelect.hidden = false;
 void apply();
 trackListScroll();

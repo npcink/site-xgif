@@ -14,7 +14,7 @@ const sources = Array.from(new Set(articles.map((entry) => entry.data.source)));
 const catalog = await getCatalog();
 ---
 
-<BaseLayout title={pageTitle("文章选读：生活故事与随笔")} description="选读关于日常生活、人际关系与成长的故事和随笔。先看编辑摘要，再读正文并查看来源。">
+<BaseLayout listBackToTop title={pageTitle("文章选读：生活故事与随笔")} description="选读关于日常生活、人际关系与成长的故事和随笔。先看编辑摘要，再读正文并查看来源。">
   <section class="archive-hero">
     <p class="section-kicker">ARTICLES / 文章</p>
     <h1>先看懂重点，<wbr /><em>再决定是否读完。</em></h1>
@@ -45,6 +45,8 @@ const catalog = await getCatalog();
     <noscript><p><a href="/browse/articles/1">逐页浏览全部文章 <Icon name="arrow-right" class="inline-icon" /></a></p></noscript>
     <div class="empty-state" data-empty hidden>
       <span>¯\_(ツ)_/¯</span><h2>暂时没有匹配的文章</h2><p>换个更短的关键词试试。</p>
+      <p class="active-filters" data-active-filters hidden></p>
+      <button type="button" data-reset-filters hidden>清除筛选</button>
     </div>
   </section>
   <script is:inline type="module" src="/scripts/filter.js"></script>
