@@ -83,26 +83,77 @@ test("image archive aligns its heading and first row and keeps the controls acce
   }
 });
 
-test("mobile back-to-top appears after scrolling and returns focus to the header", async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.goto("/images");
-  const button = page.getByRole("button", { name: "返回顶部" });
-  await expect(button).toBeHidden();
-  await page.evaluate(() => window.scrollTo(0, innerHeight + 40));
-  await expect(button).toBeVisible();
-  const { x, y, width, height } = await button.boundingBox();
-  expect(width).toBe(44);
-  expect(height).toBe(44);
-  expect(x + width).toBeLessThan(390);
-  expect(y + height).toBeLessThan(844);
-  await button.press("Enter");
-  await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
-  await expect(page.locator(".site-header .brand")).toBeFocused();
-  await expect(button).toBeHidden();
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await page.evaluate(() => window.scrollTo(0, innerHeight + 40));
-  await expect(button).toBeHidden();
+for (const width of [320, 390]) {
+  test(`archive return link stays out of the reading area at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    for (const [path, card] of [["/articles", ".article-card"], ["/images", ".image-card"]]) {
+      await page.goto(path);
+      await waitForCatalog(page);
+      const middle = page.locator(`[data-filter-list] > ${card}`).nth(5);
+      await middle.evaluate(element => element.scrollIntoView({ block: "center", behavior: "instant" }));
+      await expect(middle).toBeInViewport();
+      await expect(page.locator("body > .back-to-top")).toHaveCount(0);
+      const link = page.getByRole("link", { name: "返回顶部" });
+      await expect(link).not.toBeInViewport();
+      const [last, footer] = await Promise.all([
+        page.locator(`[data-filter-list] > ${card}`).last().boundingBox(),
+        page.getByRole("contentinfo").boundingBox(),
+      ]);
+      const box = await link.boundingBox();
+      expect(box.height).toBeGreaterThanOrEqual(44);
+      expect(box.y).toBeGreaterThan(last.y + last.height);
+      expect(box.y + box.height).toBeLessThan(footer.y);
+      await link.focus();
+      await expect(link).toBeInViewport();
+      await link.press("Enter");
+      await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
+      await expect(page.locator(".site-header .brand")).toBeFocused();
+      await expect(page).toHaveURL(url => !url.hash);
+    }
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await expect(page.getByRole("link", { name: "返回顶部" })).toBeHidden();
+  });
+}
+
+test("the archive return link still works without JavaScript", async ({ browser, baseURL }) => {
+  const context = await browser.newContext({ javaScriptEnabled: false, viewport: { width: 320, height: 844 }, reducedMotion: "reduce" });
+  try {
+    const page = await context.newPage();
+    await page.goto(new URL("/articles", baseURL).href);
+    await page.getByRole("link", { name: "返回顶部" }).click();
+    await expect(page).toHaveURL(/#site-top$/u);
+    await expect(page.locator(".site-header .brand")).toBeFocused();
+    await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
+  } finally { await context.close(); }
+});
+
+test("zero-result archives show active conditions and clear only their own filters", async ({ page }) => {
+  const term = "xgif-no-match-347b";
+  for (const [path, kind, name] of [["/articles", "source", "筛选文章"], ["/images", "media", "筛选图片"]]) {
+    await page.goto(`${path}?ref=test`);
+    await waitForCatalog(page);
+    const total = await page.locator("[data-visible-count]").textContent();
+    const input = page.getByRole("textbox", { name });
+    const select = page.getByRole("combobox", { name: "按来源筛选文章" });
+    const animated = page.getByRole("button", { name: "动图", exact: true });
+    const label = kind === "source" ? await select.locator("option").last().textContent() : "动图";
+    if (kind === "source") await select.selectOption({ label });
+    else await animated.click();
+    await input.fill(term);
+    await waitForCatalog(page);
+    await expect(page.locator("[data-active-filters]")).toHaveText(`当前筛选：关键词「${term}」 · ${kind === "source" ? "来源" : "类型"}「${label}」`);
+    const reset = page.getByRole("button", { name: "清除筛选" });
+    await reset.press("Enter");
+    await waitForCatalog(page);
+    await expect(input).toBeFocused();
+    await expect(input).toHaveValue("");
+    if (kind === "source") await expect(select).toHaveValue("");
+    else await expect(page.getByRole("button", { name: "全部", exact: true })).toHaveAttribute("aria-pressed", "true");
+    await expect(page.locator("[data-visible-count]")).toHaveText(total);
+    await expect(page.locator("[data-empty]")).toBeHidden();
+    await expect(page).toHaveURL(url => url.search === "?ref=test");
+  }
 });
 
 test("mobile back-to-top is reachable on pages with less than one screen of scroll", async ({ page }) => {

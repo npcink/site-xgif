@@ -23,15 +23,16 @@ const articles = sortByDate(
 );
 const images = catalog.images.filter(({ data }) => data.tags.includes(tag));
 const contentKinds = [articles.length > 0 ? "文章" : "", images.length > 0 ? "图片" : ""].filter(Boolean);
+const mixed = contentKinds.length === 2;
 const description = `浏览「${tag}」标签下的${contentKinds.join("与")}。`;
 ---
 
-<BaseLayout title={pageTitle(`#${tag}`)} {description}>
+<BaseLayout listBackToTop title={pageTitle(`#${tag}`)} {description}>
   <section class="tag-detail-hero">
     <a class="back-link" href="/tags"><Icon name="arrow-left" class="inline-icon" /> 全部标签</a>
     <div class="tag-detail-main">
       <h1>#{tag}</h1>
-      {articles.length > 0 && images.length > 0 ? (
+      {mixed ? (
         <nav class="tag-jump-links" aria-label="标签内容">
           <a href="#tag-articles">{articles.length} 篇文章 <Icon name="arrow-down" class="inline-icon" /></a>
           <a href="#tag-images">{images.length} 项图片 <Icon name="arrow-down" class="inline-icon" /></a>
@@ -43,7 +44,7 @@ const description = `浏览「${tag}」标签下的${contentKinds.join("与")}�
   <section class="archive-content tag-results" data-filter-list>
     {articles.length > 0 && (
       <section class="content-section" id="tag-articles" tabindex="-1" aria-labelledby="tag-articles-title" data-list-scope data-catalog-base={catalog.base} data-catalog-kind="articles" data-catalog-tag={tag} data-catalog-total={articles.length}>
-        <h2 id="tag-articles-title" class="sr-only">相关文章</h2>
+        <h2 id="tag-articles-title" class={mixed ? "tag-group-title" : "sr-only"}>相关文章</h2>
         <span class="sr-only" data-page-summary="range-only" aria-live="polite"></span>
         <div class="article-grid">{articles.slice(0, 24).map((article, index) => <ArticleCard article={article} index={index} />)}</div>
         <ListPagination label="标签文章分页" pageParam="articlesPage" />
@@ -51,7 +52,7 @@ const description = `浏览「${tag}」标签下的${contentKinds.join("与")}�
     )}
     {images.length > 0 && (
       <section class="content-section image-section" id="tag-images" tabindex="-1" aria-labelledby="tag-images-title" data-list-scope data-catalog-base={catalog.base} data-catalog-kind="images" data-catalog-tag={tag} data-catalog-total={images.length}>
-        <h2 id="tag-images-title" class="sr-only">相关图片</h2>
+        <h2 id="tag-images-title" class={mixed ? "tag-group-title" : "sr-only"}>相关图片</h2>
         <span class="sr-only" data-page-summary="range-only" aria-live="polite"></span>
         <div class="masonry-grid">{images.slice(0, 24).map((item) => <ImageCard item={item} />)}</div>
         <ListPagination label="标签图片分页" pageParam="imagesPage" />
