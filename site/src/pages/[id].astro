@@ -94,7 +94,7 @@ if (props.kind === "article") {
 }
 ---
 
-<BaseLayout {title} {description} image={socialImage} {pageType} {jsonLd}>
+<BaseLayout backToTop="responsive" {title} {description} image={socialImage} {pageType} {jsonLd}>
   {props.kind === "article"
     ? <ArticleDetailPage article={props.entry} />
     : <ImageDetailPage item={props.entry} />}

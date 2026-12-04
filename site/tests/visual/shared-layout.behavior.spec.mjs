@@ -179,7 +179,8 @@ test("article favorite and source actions stay lightweight and usable in both re
   await checkActions(page.getByRole("dialog").locator(".article-detail"));
 });
 
-test("article back-to-top scrolls the current reading surface and restores focus", async ({ page }) => {
+test("desktop article back-to-top scrolls the current reading surface and restores focus", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== "desktop", "narrow screens use separate in-flow controls");
   const id = "20260126-fox0";
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto(`/${id}`);
@@ -213,6 +214,38 @@ test("article back-to-top scrolls the current reading surface and restores focus
   expect(await page.evaluate(() => scrollY)).toBe(baseScroll);
   await dialog.getByRole("button", { name: "关闭详情" }).click();
   await expect(dialog).toBeHidden();
+  await expect(card).toBeFocused();
+});
+
+test("narrow article dialog returns to its own top without covering recommendations or moving the page", async ({ page }) => {
+  const id = "20260126-fox0";
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/articles");
+  const article = (await catalogItems(page, "articles")).find(item => item.id === id);
+  await page.locator("[data-filter-input]").fill(article.title);
+  const card = page.locator(`main .article-card h2 a[href="/${id}"]`);
+  await card.click();
+  const dialog = page.getByRole("dialog");
+  const shell = dialog.locator("[data-detail-shell]");
+  const control = shell.getByRole("button", { name: "返回顶部" });
+  await expect(dialog).toHaveAttribute("aria-busy", "false");
+  await shell.evaluate(element => element.scrollTo({ top: 700, behavior: "instant" }));
+  await expect(dialog.locator("[data-detail-top]")).toBeHidden();
+  await expect(control).not.toBeInViewport();
+
+  const baseScroll = await page.evaluate(() => scrollY);
+  await control.scrollIntoViewIfNeeded();
+  await expect(control).toBeInViewport({ ratio: 1 });
+  expect(await control.evaluate(element => {
+    const content = element.closest("[data-detail-shell]").querySelector("[data-detail-content]");
+    return element.getBoundingClientRect().top >= content.getBoundingClientRect().bottom;
+  })).toBe(true);
+  await control.press("Enter");
+  await expect.poll(() => shell.evaluate(element => element.scrollTop)).toBe(0);
+  await expect(dialog.getByRole("heading", { level: 1 })).toBeFocused();
+  expect(await page.evaluate(() => scrollY)).toBe(baseScroll);
+  await dialog.getByRole("button", { name: "关闭详情" }).click();
   await expect(card).toBeFocused();
 });
 
@@ -477,22 +510,36 @@ test("full archive pagination fits wherever numeric shortcuts are shown", async 
   }
 });
 
-test("the home tag wall remains clickable where it meets the floating control", async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
+test("narrow home and direct detail return links stay below content and above the footer", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
+  for (const width of [320, 390, 900]) {
+    await page.setViewportSize({ width, height: 844 });
+    for (const path of ["/", "/20261112-378k", "/20261124-bpe2"]) {
+      await page.goto(path);
+      const link = page.getByRole("link", { name: "返回顶部" });
+      await page.evaluate(() => window.scrollTo({ top: (document.documentElement.scrollHeight - innerHeight) / 2, behavior: "instant" }));
+      await expect(page.locator("body > .back-to-top"), `${path} at ${width}px`).toBeHidden();
+      await link.scrollIntoViewIfNeeded();
+      await expect(link).toBeInViewport({ ratio: 1 });
+      expect(await link.evaluate(element => {
+        const content = element.parentElement.previousElementSibling.getBoundingClientRect();
+        const footer = document.querySelector("body > footer").getBoundingClientRect();
+        const link = element.getBoundingClientRect();
+        return link.top >= content.bottom && footer.top >= link.bottom + 7;
+      }), `${path} at ${width}px`).toBe(true);
+      await link.press("Enter");
+      await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
+      await expect(page.locator(".site-header .brand")).toBeFocused();
+    }
+  }
+});
+
+test("the home tag wall remains clickable beside the narrow return link", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
-  const button = page.locator("body > .back-to-top");
-  await page.evaluate(() => window.scrollTo({ top: innerHeight + 100, behavior: "instant" }));
-  await expect(button).toBeVisible();
-  await page.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" }));
-  await expect(button).toBeHidden();
   const lastTag = page.locator(".tag-cloud a").last();
   const target = await lastTag.getAttribute("href");
-  const rect = await button.evaluate(element => element.getBoundingClientRect().toJSON());
-  const x = rect.x + rect.width / 2;
-  const y = rect.y + rect.height / 2;
-  expect(await lastTag.evaluate((tag, point) => tag.contains(document.elementFromPoint(point.x, point.y)), { x, y })).toBe(true);
-  await page.mouse.click(x, y);
+  await lastTag.click();
   await expect(page).toHaveURL(url => decodeURIComponent(url.pathname).replace(/\/$/u, "") === decodeURIComponent(target));
 });
 

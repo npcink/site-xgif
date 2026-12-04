@@ -246,23 +246,23 @@ body > footer { padding: 32px clamp(16px, 4.5vw, 72px) 20px; background: var(--p
   transition-property: none;
 }
 .back-to-top:hover { background: var(--ink); color: var(--paper); }
-/* Keep its box measurable while it yields to the home tag links. */
-.back-to-top[data-obscures-tags] { visibility: hidden; pointer-events: none; }
 body.detail-dialog-open > .back-to-top,
 .detail-dialog:not([data-detail-kind="article"]) > .detail-back-to-top,
 .detail-dialog[aria-busy="true"] > .detail-back-to-top { display: none; }
 .detail-back-to-top { position: absolute; }
-.list-top { display: none; }
+.list-top, .detail-top-inline { display: none; }
 @media (max-width: 900px) {
   #site-top { scroll-margin-block-start: 32px; }
+  .back-to-top--desktop, .detail-back-to-top { display: none; }
   main:not(:has([data-query-required])) > .list-top,
-  main:has([data-search-group]:not([hidden])) > .list-top {
+  main:has([data-search-group]:not([hidden])) > .list-top,
+  .detail-dialog[data-detail-kind="article"][aria-busy="false"] .detail-top-inline {
     display: flex;
     justify-content: flex-end;
     padding: 0 max(16px, 5vw) 12px;
   }
   html[data-filter-unavailable] .list-top { display: none; }
-  .list-top a {
+  .list-top a, .detail-top-inline button {
     display: inline-flex;
     align-items: center;
     gap: 6px;
@@ -272,6 +272,7 @@ body.detail-dialog-open > .back-to-top,
     text-decoration: underline;
     text-underline-offset: 4px;
   }
+  .detail-top-inline button { border: 0; padding: 0; background: transparent; cursor: pointer; }
 }
 
 body.detail-dialog-open { overflow: hidden; }

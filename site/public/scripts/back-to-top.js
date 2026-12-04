@@ -12,27 +12,25 @@
 
   if (button) {
     const footer = document.querySelector("body > footer");
-    const homeTags = document.querySelector(".tag-library .tag-cloud");
     const mobile = window.matchMedia("(max-width: 900px)");
     const isArticle = Boolean(document.querySelector("main .article-detail"));
+    const desktopOnly = button.classList.contains("back-to-top--desktop");
 
     const update = () => {
+      if (mobile.matches ? desktopOnly : !isArticle) {
+        button.hidden = true;
+        return;
+      }
       const viewport = window.innerHeight;
       const scrollRange = document.documentElement.scrollHeight - viewport;
       const threshold = isArticle
         ? Math.min(viewport * 0.6, scrollRange * 0.75)
         : scrollRange >= viewport ? viewport : scrollRange * 0.75;
-      const hidden = (!isArticle && !mobile.matches) || scrollRange < 120 || window.scrollY < threshold;
+      const hidden = scrollRange < 120 || window.scrollY < threshold;
       if (button.hidden !== hidden) button.hidden = hidden;
       if (!hidden && footer) {
         const footerClearance = Math.max(0, viewport - footer.getBoundingClientRect().top + 8);
         button.style.setProperty("--back-to-top-footer-clearance", `${footerClearance}px`);
-      }
-      if (!hidden && homeTags) {
-        const control = button.getBoundingClientRect();
-        const tags = homeTags.getBoundingClientRect();
-        button.toggleAttribute("data-obscures-tags", control.bottom > tags.top && control.top < tags.bottom &&
-          control.right > tags.left && control.left < tags.right);
       }
     };
 
@@ -49,7 +47,12 @@
   const dialogButton = dialog?.querySelector("[data-detail-top]");
   if (!shell || !dialogButton) return;
 
+  const mobile = window.matchMedia("(max-width: 900px)");
   const updateDialog = () => {
+    if (mobile.matches) {
+      dialogButton.hidden = true;
+      return;
+    }
     const range = shell.scrollHeight - shell.clientHeight;
     dialogButton.hidden = !dialog.open || dialog.dataset.detailKind !== "article" ||
       dialog.getAttribute("aria-busy") === "true" || range < 120 ||
@@ -59,12 +62,14 @@
   window.addEventListener("resize", updateDialog);
   window.addEventListener("xgif:detail-opened", () => requestAnimationFrame(updateDialog));
   window.addEventListener("xgif:detail-closed", updateDialog);
-  dialogButton.addEventListener("click", () => {
+  const returnToDialogTop = () => {
     const heading = shell.querySelector("h1");
     if (heading) {
       heading.tabIndex = -1;
       heading.focus({ preventScroll: true });
     }
     shell.scrollTo({ top: 0 });
-  });
+  };
+  dialogButton.addEventListener("click", returnToDialogTop);
+  shell.querySelector("[data-detail-top-inline]")?.addEventListener("click", returnToDialogTop);
 })();

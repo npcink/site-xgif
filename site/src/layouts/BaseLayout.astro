@@ -13,7 +13,7 @@ interface Props {
   noindex?: boolean;
   pageType?: "website" | "article";
   jsonLd?: Record<string, unknown>;
-  listBackToTop?: boolean;
+  backToTop?: "inline" | "responsive";
 }
 
 const {
@@ -23,7 +23,7 @@ const {
   noindex = false,
   pageType = "website",
   jsonLd,
-  listBackToTop = false,
+  backToTop,
 } = Astro.props;
 
 const siteUrl = Astro.site ?? new URL(siteConfig.url);
@@ -67,10 +67,10 @@ const hasFilters = ["/search", "/articles", "/images"].includes(Astro.url.pathna
     <Header />
     <main>
       <slot />
-      {listBackToTop && <div class="list-top"><a href="#site-top"><Icon name="arrow-up" class="inline-icon" /> 返回顶部</a></div>}
+      {backToTop && <div class="list-top"><a href="#site-top"><Icon name="arrow-up" class="inline-icon" /> 返回顶部</a></div>}
     </main>
     <Footer />
-    {!listBackToTop && <button class="back-to-top" type="button" aria-label="返回顶部" title="返回顶部" hidden><Icon name="arrow-up" /></button>}
+    {backToTop !== "inline" && <button class:list={["back-to-top", { "back-to-top--desktop": backToTop === "responsive" }]} type="button" aria-label="返回顶部" title="返回顶部" hidden><Icon name="arrow-up" /></button>}
     <DetailDialog />
     <script is:inline defer src="/scripts/back-to-top.js"></script>
     <script is:inline type="module" src="/scripts/discovery.js"></script>
