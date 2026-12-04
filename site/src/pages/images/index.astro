@@ -11,7 +11,7 @@ const catalog = await getCatalog();
 const { images } = catalog;
 ---
 
-<BaseLayout listBackToTop title={pageTitle("图片与表情包")} description="按情绪、场景和标签整理的图片、GIF 与表情包。">
+<BaseLayout backToTop="inline" title={pageTitle("图片与表情包")} description="按情绪、场景和标签整理的图片、GIF 与表情包。">
   <section class="archive-content image-library" data-list-scope data-catalog-base={catalog.base} data-catalog-kind="images" data-catalog-total={images.length}>
     <header class="image-library-heading">
       <h1>图片与表情包</h1>

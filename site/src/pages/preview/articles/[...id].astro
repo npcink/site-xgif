@@ -18,6 +18,7 @@ const { article } = Astro.props;
 ---
 
 <BaseLayout
+  backToTop="responsive"
   title={pageTitle(`本地预览：${article.data.title}`)}
   description={article.data.summary}
   image={article.data.coverImage}

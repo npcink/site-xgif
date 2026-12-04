@@ -10,7 +10,7 @@ import { cardImageSizes } from "../lib/card-image-sizes.mjs";
 const catalog = await getCatalog();
 ---
 
-<BaseLayout listBackToTop title={pageTitle("搜索")} description="搜索文章原文、图片说明、标签与来源。" noindex>
+<BaseLayout backToTop="inline" title={pageTitle("搜索")} description="搜索文章原文、图片说明、标签与来源。" noindex>
   <section class="search-page" data-query-required>
     <h1>搜索</h1>
     <div class="search-page-input" data-filter-controls hidden>

@@ -27,7 +27,7 @@ const mixed = contentKinds.length === 2;
 const description = `浏览「${tag}」标签下的${contentKinds.join("与")}。`;
 ---
 
-<BaseLayout listBackToTop title={pageTitle(`#${tag}`)} {description}>
+<BaseLayout backToTop="inline" title={pageTitle(`#${tag}`)} {description}>
   <section class="tag-detail-hero">
     <a class="back-link" href="/tags"><Icon name="arrow-left" class="inline-icon" /> 全部标签</a>
     <div class="tag-detail-main">
