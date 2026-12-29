@@ -1,5 +1,4 @@
-import { readFile } from "node:fs/promises";
-import { imageArchiveFor, catalogItems, waitForCatalog } from "./archive-helpers.mjs";
+import { imageArchiveFor, catalogItems, publishedRecommendations, waitForCatalog } from "./archive-helpers.mjs";
 import { expect, test } from "@playwright/test";
 
 test.beforeEach(async ({ page }) => {
@@ -13,13 +12,18 @@ test.beforeEach(async ({ page }) => {
 test("image dialogs retain both recommendation types and avoid already viewed content", async ({ page }) => {
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
-  const archiveUrl = await imageArchiveFor(page, "20260725-gxez");
-  await page.locator('a[data-detail-link][href="/20260725-gxez"]').click();
+  const recommendations = await publishedRecommendations();
+  const fixture = Object.entries(recommendations).find(([, item]) =>
+    item.sourceType === "image" && item.images.length >= 4 && item.articles.length > 0);
+  expect(fixture, "expected an image with both article and image recommendations").toBeDefined();
+  const [id] = fixture;
+  const archiveUrl = await imageArchiveFor(page, id);
+  await page.locator(`a[data-detail-link][href="/${id}"]`).click();
   const dialog = page.locator("[data-detail-dialog]");
   await expect(dialog).toHaveAttribute("aria-busy", "false");
   await expect(dialog.getByRole("heading", { name: "接着看图片" })).toBeVisible();
   await expect(dialog.getByRole("heading", { name: "换个口味，读一篇" })).toBeVisible();
-  const viewed = new Set(["/20260725-gxez"]);
+  const viewed = new Set([`/${id}`]);
   for (let index = 0; index < 4; index += 1) {
     const next = dialog.locator('[data-detail-kind="image"][data-recommendation-id]:visible').first();
     if (!(await next.count())) {
@@ -215,7 +219,7 @@ test("static navigation and initial recommendations work without JavaScript", as
 
 test("weak image matches stay absent in both a standalone page and a loaded dialog", async ({ page }) => {
   // A previously sparse image can gain a qualified neighbor on a content release.
-  const { recommendations } = JSON.parse(await readFile(new URL("../../src/data/recommendations.json", import.meta.url), "utf8"));
+  const recommendations = await publishedRecommendations();
   const fixture = Object.entries(recommendations).find(([, item]) =>
     item.sourceType === "image" && item.images.length === 0 && item.articles.length === 0);
   expect(fixture, "expected a published image with no qualified recommendations").toBeDefined();

@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { imageArchiveFor, waitForCatalog } from "./archive-helpers.mjs";
+import { catalogItems, imageArchiveFor, publishedRecommendations, waitForCatalog } from "./archive-helpers.mjs";
 
 async function expectCompactRecommendations(section, columns) {
   expect(await section.locator(".image-recommendation-grid").evaluate(grid =>
@@ -85,8 +85,6 @@ test("image recommendations use two compact rows without enlarging source images
     await page.setViewportSize(viewport);
   };
   await check(section, "image-recommendations-detail.png");
-  const moving = section.getByRole("link", { name: /，动图$/u, includeHidden: true }).first();
-  await expect(moving.locator(".image-recommendation-kind")).toHaveText("动图");
 
   await imageArchiveFor(page, id);
   const archiveCard = page.locator(`main a.image-card[href="/${id}"]`);
@@ -101,6 +99,24 @@ test("image recommendations use two compact rows without enlarging source images
     await Promise.allSettled(root.getAnimations().map(animation => animation.finished));
   });
   await check(dialog.locator(".related-section"), "image-recommendations-dialog.png");
+});
+
+test("animated image recommendations display their media label", async ({ page }) => {
+  await page.goto("/images");
+  await waitForCatalog(page);
+  const images = await catalogItems(page, "images");
+  const animated = new Set(images.filter(item => item.mediaTypes === "animated").map(item => item.id));
+  const recommendations = await publishedRecommendations();
+  const fixture = Object.entries(recommendations).find(([, item]) =>
+    item.sourceType === "image" && item.images.some(id => animated.has(id)));
+  expect(fixture, "expected a published image with an animated recommendation").toBeDefined();
+  const [id, item] = fixture;
+  const target = item.images.find(candidate => animated.has(candidate));
+  await page.goto(`/${id}`);
+  const section = page.locator("main .related-section");
+  const moving = section.locator(`a[href="/${target}"]`);
+  await expect(moving).toHaveAccessibleName(/，动图$/u);
+  await expect(moving.locator(".image-recommendation-kind")).toHaveText("动图");
 });
 
 test("reported image dialog fills from reserves without repeating viewed images", async ({ page }, testInfo) => {

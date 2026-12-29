@@ -1,4 +1,10 @@
+import { readFile } from "node:fs/promises";
 import { expect } from "@playwright/test";
+
+export async function publishedRecommendations() {
+  const file = new URL("../../src/data/recommendations.json", import.meta.url);
+  return JSON.parse(await readFile(file, "utf8")).recommendations;
+}
 
 export async function waitForCatalog(page) {
   await expect(page.locator("html")).toHaveAttribute("data-catalog-ready", "");
